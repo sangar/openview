@@ -10,7 +10,7 @@ reachable from the network, and stop any of them with one key.
 `ov` is not a firewall tool, packet capture, a remote monitor, a service
 manager or a resource monitor. It covers this repository only.
 
-Checked on 2026-11-26
+Checked on 2026-11-30
 
 ## Focus
 
@@ -18,10 +18,7 @@ Everything in the plan is built and runs on macOS; the tests pass on macOS
 and Linux. ov is at proof of concept: the author has not used it day to day
 yet. What takes it to MVP:
 
-1. **libmc merged:** the `procinfo` module is in
-   [sangar/libmc#77](https://github.com/sangar/libmc/pull/77) and ov pins
-   its branch commit. See [Port to process](#port-to-process).
-2. **Daily use:** a week of using `ov` instead of `lsof -i`, fixing what
+1. **Daily use:** a week of using `ov` instead of `lsof -i`, fixing what
    gets in the way. See [Screen view](#screen-view).
 
 ## Principles
@@ -61,21 +58,22 @@ On the way:
 
 ## Port to process
 
-Now. Bar: the same answers as `lsof -iTCP -sTCP:LISTEN` and `ss -ltnp`,
-without needing them installed.
+Done on 30 November. Bar: the same answers as `lsof -iTCP -sTCP:LISTEN`
+and `ss -ltnp`, without needing them installed.
 
 - [x] **Project builds and checks locally.** `./nob ci` runs the modern-c
       check, the tests, the release build and zig cross builds for
       linux-x86_64 and linux-aarch64; macos-aarch64 compiles without
       linking, as zig lacks the SDK.
-- [ ] **libmc: sockets with their processes, process details, kill
+- [x] **libmc: sockets with their processes, process details, kill
       signals.** `mc/platform/procinfo.h`, `SIGNAL_KILL` and
       `process_signal_group`, on libmc's `ports` branch in
       `../libmc-ports`, tested on macOS and Linux.
       1. [x] **Open the pull request** to libmc and pin its branch commit:
              [sangar/libmc#77](https://github.com/sangar/libmc/pull/77),
              opened on 26 November.
-      2. [ ] **Re-pin** `deps.lock` to the merge commit on `master`.
+      2. [x] **Re-pin** `deps.lock` to the merge commit on `master`:
+             `421ee3f`, merged on 30 November.
 
 ## Commands
 
