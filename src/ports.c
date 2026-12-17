@@ -1,3 +1,4 @@
+#include "mc/concurrency/cancel.h"
 #include "mc/container/sort.h"
 #include "mc/core/arena.h"
 #include "mc/platform/platform.h"
@@ -112,32 +113,50 @@ static ContainerPorts docker_parse(Arena *arena, String text)
     return ports;
 }
 
-static String run_docker(Arena *arena, StringList argv)
+static void keep_output(void *context, String bytes)
 {
+    str_builder_append(context, bytes);
+}
+
+static void ignore_output(void *context, String bytes)
+{
+}
+
+static String run_docker(Arena *arena, StringList argv, Cancel *cancel)
+{
+    // process_run_stream gives back what its arena took, so the output grows in another.
+    Arena *scratch = arena_create(0);
+    StringBuilder output = str_builder_create(arena, 1024);
+    ProcessStreamOptions options = {
+        .timeout_ms = DOCKER_TIMEOUT_MS,
+        .cancel = cancel,
+        .sink = keep_output,
+        .stderr_sink = ignore_output,
+        .context = &output,
+    };
     ProcessResult result;
-    if (process_run_timeout(arena, argv, (String) { 0 }, DOCKER_TIMEOUT_MS, &result, nullptr) != ERR_OK ||
-        result.exit_code != 0) {
-        return (String) { 0 };
-    }
-    return result.stdout_text;
+    bool ran = process_run_stream(scratch, argv, options, &result, nullptr) == ERR_OK && result.exit_code == 0;
+    arena_destroy(scratch);
+    return ran ? str_builder_finish(&output) : (String) { 0 };
 }
 
 // docker_ports lists the ports running containers publish, in every docker
 // context, since the listener may be Docker Desktop while the current
-// context is another engine; none when docker is missing or stopped.
-static ContainerPorts docker_ports(Arena *arena)
+// context is another engine; none when docker is missing or stopped. cancel,
+// which may be nullptr, stops it early.
+static ContainerPorts docker_ports(Arena *arena, Cancel *cancel)
 {
     String path;
     if (!process_look_path(arena, S("docker"), &path)) {
         return (ContainerPorts) { 0 };
     }
     const char *const list[] = { "docker", "context", "ls", "--format", "{{.Name}}" };
-    StringList contexts = strlist_from_lines(arena, run_docker(arena, strlist_of(arena, countof(list), list)));
+    StringList contexts = strlist_from_lines(arena, run_docker(arena, strlist_of(arena, countof(list), list), cancel));
     String output = { 0 };
-    for (size_t i = 0; i < contexts.count; i++) {
+    for (size_t i = 0; i < contexts.count && (cancel == nullptr || !cancel_requested(cancel)); i++) {
         const char *const ps[] = { "docker", "--context", str_cstr(arena, str_trim(contexts.items[i])), "ps",
                                    "--format", "{{.Names}}\t{{.Ports}}" };
-        String text = run_docker(arena, strlist_of(arena, countof(ps), ps));
+        String text = run_docker(arena, strlist_of(arena, countof(ps), ps), cancel);
         output = str_format(arena, "%.*s%.*s\n", (int)output.len, output.data, (int)text.len, text.data);
     }
     return docker_parse(arena, output);
@@ -152,6 +171,14 @@ static String container_of(const ContainerPorts *containers, SocketProtocol prot
         }
     }
     return (String) { 0 };
+}
+
+static void name_containers(Listeners listeners, const ContainerPorts *containers)
+{
+    for (size_t i = 0; i < listeners.count; i++) {
+        Listener *listener = &listeners.items[i];
+        listener->container = container_of(containers, listener->protocol, listener->host, listener->port);
+    }
 }
 
 static bool host_is_exposed(String host)

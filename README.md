@@ -1,6 +1,6 @@
 # ov
 
-![ov listing nginx, node, postgres and redis-server listeners, with their addresses, users and connections](docs/screenshot.png)
+![ov inspecting a node process above a list of nginx, node, postgres and redis-server listeners](docs/screenshot.png)
 
 Shows who is listening on which port and lets you stop it.
 
@@ -16,12 +16,14 @@ ov free                                  print an unused port
 ```
 
 In the screen view: `↑`/`↓` or `j`/`k` select, `g`/`G` jump to the first and
-last, `enter` inspects the process, `x` and `X` send SIGTERM and SIGKILL after
-asking (`g` in the question signals the process group), `/` filters, `←`/`→`
-and `R` sort, `u` shows UDP, `?` lists every key, `q` quits. The keys match
-initctl's.
-Addresses reachable from the network are amber, loopback blue. Ports that
-Docker containers publish show the container's name.
+last, `enter` inspects the process, `tab` moves between it and the list, `x`
+and `X` send SIGTERM and SIGKILL after asking (`g` in the SIGTERM question
+signals the process group), `/` filters, `←`/`→` and `R` sort, `u` shows UDP,
+`?` lists every key, `q` quits with 0 and Ctrl-C with 130. The keys match
+initctl's. It needs a terminal of at least 40×10.
+Addresses reachable from the network are yellow, loopback cyan, in the
+terminal's own colours. Ports that Docker containers publish show the
+container's name.
 
 Ports owned by other users need root to map to a process: `sudo ov`.
 
@@ -32,10 +34,10 @@ Language:   C23
 Compilers:  clang >= 18 (primary), gcc >= 14
 Targets:    linux-x86_64, linux-aarch64, macos-aarch64
             windows-x86_64 excluded: libmc does not support Windows yet
-            macos-aarch64 cross builds compile without linking: zig lacks the SDK
 Level:      Modern C Level 2
 Build:      tools/build.c (./nob build|test|check|cross|ci|install|uninstall)
-Deps:       libmc, pinned in deps.lock; zig for cross builds, pinned in mise.toml
+Deps:       libtui, pinned in deps.lock, and the libmc it pins;
+            zig for cross builds, pinned in mise.toml
 ```
 
 ## Build

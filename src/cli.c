@@ -253,7 +253,7 @@ static int fail(const Err *err)
 
 [[nodiscard]] static Error collect(Arena *arena, bool include_udp, Listeners *listeners, Err *err)
 {
-    ContainerPorts containers = docker_ports(arena);
+    ContainerPorts containers = docker_ports(arena, nullptr);
     return listeners_collect(arena, include_udp, &containers, listeners, err);
 }
 

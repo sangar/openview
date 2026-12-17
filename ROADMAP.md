@@ -10,7 +10,7 @@ reachable from the network, and stop any of them with one key.
 `ov` is not a firewall tool, packet capture, a remote monitor, a service
 manager or a resource monitor. It covers this repository only.
 
-Checked on 2026-11-30
+Checked on 2026-12-17
 
 ## Focus
 
@@ -49,12 +49,14 @@ On the way:
   ports, so ov reads `docker ps` from every context.
 - Containers are matched on address and port, not port alone: a `ruby` on
   127.0.0.1:3000 was labelled with the container on 0.0.0.0:3000.
-- A review by a second agent found six defects; five are fixed. A kill
+- A review by a second agent found six defects, all fixed. A kill
   confirmed after the process exited now checks the listener again, so a
   reused pid is never signalled. Pid 1 and group 1 are refused. macOS
   reports a dual-stack listener as `::`, as Linux does. `kill -g` signals
   each group once. Container names no longer point into freed memory. The
-  sixth, Docker blocking the screen, is under [Screen view](#screen-view).
+  sixth, Docker blocking the screen, was fixed with the move to libtui.
+- The selection jumped between the IPv4 and IPv6 listeners of one process,
+  since rows were told apart without their address. They now include it.
 
 ## Port to process
 
@@ -63,8 +65,7 @@ and `ss -ltnp`, without needing them installed.
 
 - [x] **Project builds and checks locally.** `./nob ci` runs the modern-c
       check, the tests, the release build and zig cross builds for
-      linux-x86_64 and linux-aarch64; macos-aarch64 compiles without
-      linking, as zig lacks the SDK.
+      linux-x86_64, linux-aarch64 and macos-aarch64.
 - [x] **libmc: sockets with their processes, process details, kill
       signals.** `mc/platform/procinfo.h`, `SIGNAL_KILL` and
       `process_signal_group`, on libmc's `ports` branch in
@@ -93,31 +94,26 @@ Done on 26 November.
 ## Screen view
 
 Built; now in daily use. Bar: the look and feel of `btop`, scoped to ports:
-rounded boxes with the title and key hints drawn in the border, colour by
-meaning, mouse and keyboard alike. Built on libmc's `mc/term/*`.
+rounded boxes with the title in the border, colour by meaning, mouse and
+keyboard alike. Built on [libtui](https://github.com/sangar/libtui) since
+17 December.
 
-- [x] **Live ports list** with filter, sort by column (`←`/`→`, `r`, or a
+- [x] **Live ports list** with filter, sort by column (`←`/`→`, `R`, or a
       click on the header), click and wheel to select.
-- [x] **Flag ports reachable from the network:** exposed addresses in amber,
-      loopback in blue.
-- [x] **Kill from the list** with `k`, `K` and `g`, each confirmed first, as
+- [x] **Flag ports reachable from the network:** exposed addresses in yellow,
+      loopback in cyan.
+- [x] **Kill from the list** with `x`, `X` and `g`, each confirmed first, as
       btop asks.
 - [x] **Inspect a process** in a panel above the list.
-- [x] **Help and themes.** `?` overlay; light or dark from `COLORFGBG`.
-- [ ] **Keep the screen smooth while Docker answers.** Reading every Docker
-      context takes about half a second on the author's machine and blocks
-      the screen every five seconds; move it to a thread that sends its
-      result through a queue.
-- [ ] **Check the mouse by hand.** Clicks and the wheel are untested; tmux
-      cannot send them.
+- [x] **Help and colours.** `?` overlay; the terminal's own 16 colours, so
+      its theme picks the shades, and none with `NO_COLOR`.
+- [x] **Keep the screen smooth while Docker answers.** Listeners and Docker
+      are read on threads of their own (`src/watcher.c`) that send what they
+      read through a queue, and quitting cancels a running `docker`.
+- [x] **Check the mouse.** Clicks on rows and titles are in the tests; those
+      and the wheel were also tried in tmux, as the bytes a terminal sends.
 
 ## Feature ideas
-
-**Later**
-
-- Detect the terminal's background with an OSC 11 query, for terminals that
-  do not set `COLORFGBG`, such as Terminal.app; a libmc `terminal.h`
-  addition.
 
 **Not doing**
 

@@ -3,10 +3,14 @@
 
 #include "mc/core/base.h"
 #include "mc/platform/platform.h"
+#include "mc/platform/terminal.h"
 
 #include "ports.c"
 #include "cli.c"
+#include "watcher.c"
 #include "tui.c"
+
+enum { EXIT_INTERRUPTED = 130 };
 
 static int run(Arena *arena, const Options *options)
 {
@@ -14,7 +18,11 @@ static int run(Arena *arena, const Options *options)
         return run_command(arena, options);
     }
     Err err = { 0 };
-    return tui_run(options->udp, &err) == ERR_OK ? 0 : fail(&err);
+    bool interrupted;
+    if (tui_run(options->udp, &interrupted, &err) != ERR_OK) {
+        return fail(&err);
+    }
+    return interrupted ? EXIT_INTERRUPTED : 0;
 }
 
 int main(int argc, char **argv)
